@@ -1,5 +1,6 @@
 package com.example.truparkingapp;
 
+import com.google.firebase.firestore.Blob;
 import com.google.firebase.firestore.ServerTimestamp;
 
 import java.util.Date;
@@ -15,6 +16,12 @@ public class User {
     private String username;
     private String email;
     private String userType;
+    private String fullName;
+    private String truId;
+    private String licensePlate;
+    private String vehicleMake;
+    private String vehicleModel;
+    private Blob profilePhoto;
     @ServerTimestamp
     private Date createdAt;
 
@@ -43,6 +50,30 @@ public class User {
 
     public String getUserType() {
         return userType;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public String getTruId() {
+        return truId;
+    }
+
+    public String getLicensePlate() {
+        return licensePlate;
+    }
+
+    public String getVehicleMake() {
+        return vehicleMake;
+    }
+
+    public String getVehicleModel() {
+        return vehicleModel;
+    }
+
+    public Blob getProfilePhoto() {
+        return profilePhoto;
     }
 
     public Date getCreatedAt() {

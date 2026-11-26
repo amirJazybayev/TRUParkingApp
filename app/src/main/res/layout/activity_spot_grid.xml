@@ -124,7 +124,7 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:indeterminate="true"
-                        app:indicatorColor="@color/pme_green" />
+                        app:indicatorColor="@color/pme_blue" />
 
                     <TextView
                         android:id="@+id/text_spots_empty"

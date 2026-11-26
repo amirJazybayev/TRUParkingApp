@@ -101,7 +101,7 @@
                         android:layout_weight="1"
                         android:text="@string/remember_me"
                         android:textColor="@color/pme_navy"
-                        app:buttonTint="@color/pme_green" />
+                        app:buttonTint="@color/pme_blue" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/button_forgot_password"
@@ -141,7 +141,7 @@
                         android:elevation="8dp"
                         android:indeterminate="true"
                         android:visibility="gone"
-                        app:indicatorColor="@color/pme_green"
+                        app:indicatorColor="@color/pme_blue"
                         app:indicatorSize="@dimen/progress_size" />
                 </FrameLayout>
             </LinearLayout>

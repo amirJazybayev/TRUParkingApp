@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rounded green square behind the "P" logo letter -->
+<!-- Rounded blue square behind the "P" logo letter -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/pme_green" />
+    <solid android:color="@color/pme_blue" />
     <corners android:radius="@dimen/button_radius" />
 </shape>

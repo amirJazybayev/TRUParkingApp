@@ -1,9 +1,13 @@
 package com.example.truparkingapp;
 
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.Blob;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Transaction;
@@ -42,6 +46,32 @@ public class UserRepository {
 
     public FirebaseUser getCurrentUser() {
         return auth.getCurrentUser();
+    }
+
+    public Task<User> loadProfile(String uid) {
+        return db.collection(USERS).document(uid).get()
+                .onSuccessTask(document -> Tasks.forResult(document.toObject(User.class)));
+    }
+
+    public Task<Void> updatePersonalDetails(String uid, String fullName, String truId,
+                                            String licensePlate, String vehicleMake, String vehicleModel,
+                                            boolean photoChanged, byte[] photo) {
+        DocumentReference profile = db.collection(USERS).document(uid);
+        Map<String, Object> details = new HashMap<>();
+        details.put("fullName", fullName);
+        details.put("truId", truId);
+        details.put("licensePlate", licensePlate);
+        details.put("vehicleMake", vehicleMake);
+        details.put("vehicleModel", vehicleModel);
+        if (photoChanged) {
+            details.put("profilePhoto", photo == null ? FieldValue.delete() : Blob.fromBytes(photo));
+        }
+
+        // Transactions require a server connection, so an offline save can fail and be retried.
+        return db.runTransaction(transaction -> {
+            transaction.update(profile, details);
+            return null;
+        });
     }
 
     public void isUsernameAvailable(String username, Callback<Boolean> callback) {

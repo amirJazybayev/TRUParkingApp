@@ -31,6 +31,8 @@ import java.util.Objects;
  */
 public class LotAdapter extends ListAdapter<Lot, LotAdapter.LotViewHolder> {
 
+    private static final Object SPOT_COUNTS_CHANGED = new Object();
+
     /** What the screen does when a button on a card is pressed. */
     public interface OnLotActionListener {
         void onOpenLot(Lot lot);
@@ -66,7 +68,8 @@ public class LotAdapter extends ListAdapter<Lot, LotAdapter.LotViewHolder> {
         List<Lot> lots = getCurrentList();
         for (int i = 0; i < lots.size(); i++) {
             if (Objects.equals(lots.get(i).getId(), lotId)) {
-                notifyItemChanged(i);
+                // Keep the same holder so its occupancy bar can animate from its current value.
+                notifyItemChanged(i, SPOT_COUNTS_CHANGED);
             }
         }
     }
@@ -96,6 +99,7 @@ public class LotAdapter extends ListAdapter<Lot, LotAdapter.LotViewHolder> {
         private final LinearProgressIndicator occupancy;
         private final MaterialButton viewSpots;
         private final MaterialButton showOnMap;
+        private String boundLotId;
 
         LotViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -132,7 +136,11 @@ public class LotAdapter extends ListAdapter<Lot, LotAdapter.LotViewHolder> {
                     full ? R.string.lot_full : R.string.lot_free_of_total, totalSpots));
 
             int percentTaken = totalSpots == 0 ? 0 : (totalSpots - freeSpots) * 100 / totalSpots;
-            occupancy.setProgressCompat(percentTaken, false);
+            boolean sameLot = boundLotId != null && boundLotId.equals(lot.getId());
+            if (!sameLot || occupancy.getProgress() != percentTaken) {
+                occupancy.setProgressCompat(percentTaken, sameLot);
+            }
+            boundLotId = lot.getId();
 
             // Read the count as one phrase with TalkBack instead of "12", "free of 40 spots".
             free.setContentDescription(

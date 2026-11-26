@@ -102,12 +102,7 @@ public class ActiveBookingsAdapter extends
 
         updateTimer(holder, booking);
 
-        holder.viewButton.setOnClickListener(v -> {
-
-            if (booking.isActive()) {
-                listener.onBookingClick(booking);
-            }
-        });
+        holder.viewButton.setOnClickListener(v -> listener.onBookingClick(booking));
     }
 
     @Override

@@ -2,8 +2,12 @@ package com.example.truparkingapp;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 /**
  * Parent of every screen used after logging in (or continuing as a guest).
@@ -18,6 +22,38 @@ public abstract class BaseActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         session = new SessionManager(this);
+    }
+
+    protected void setupBottomNavigation(int currentTab) {
+        BottomNavigationView navigation = findViewById(R.id.bottom_navigation);
+        // The activity root already applies the system bar insets.
+        ViewCompat.setOnApplyWindowInsetsListener(navigation, (view, insets) -> insets);
+        navigation.setSelectedItemId(currentTab);
+        navigation.setOnItemSelectedListener(item -> {
+            int selectedTab = item.getItemId();
+            if (selectedTab == currentTab) {
+                return true;
+            }
+            if (selectedTab == R.id.nav_activity && session.isGuest()) {
+                Toast.makeText(this, R.string.nav_bookings_sign_in, Toast.LENGTH_SHORT).show();
+                return false;
+            }
+
+            Intent intent;
+            if (selectedTab == R.id.nav_home) {
+                intent = new Intent(this, ParkingLotsActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            } else {
+                Class<?> destination = selectedTab == R.id.nav_activity
+                        ? ActiveBookingsActivity.class : MyDetailsActivity.class;
+                intent = new Intent(this, destination);
+            }
+            startActivity(intent);
+            if (currentTab != R.id.nav_home) {
+                finish();
+            }
+            return false;
+        });
     }
 
     @Override
@@ -36,6 +72,16 @@ public abstract class BaseActivity extends AppCompatActivity {
         } else {
             session.touch(now);
         }
+    }
+
+    protected void logOut() {
+        new UserRepository().signOut();
+        session.end();
+        Toast.makeText(this, R.string.logged_out, Toast.LENGTH_SHORT).show();
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 
     @Override

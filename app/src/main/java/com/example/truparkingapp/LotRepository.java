@@ -80,6 +80,12 @@ public class LotRepository {
             Timestamp expiry =
                     snapshot.getTimestamp("reservedUntil");
 
+            // Capture receipt details at purchase time, before changing the booking or spot.
+            DocumentSnapshot lot = transaction.get(spotRef.getParent().getParent());
+            DocumentSnapshot user = transaction.get(db.collection("users").document(userId));
+            String lotName = lot.getString("name");
+            String licensePlate = user.getString("licensePlate");
+
             long currentTime = System.currentTimeMillis();
 
             if (!Spot.STATUS_RESERVED.equals(status)
@@ -108,6 +114,12 @@ public class LotRepository {
             booking.put("lotId", lotId);
             booking.put("spotId", spotId);
             booking.put("spotNumber", snapshot.getLong("number"));
+            if (lotName != null && !lotName.trim().isEmpty()) {
+                booking.put("lotName", lotName);
+            }
+            if (licensePlate != null && !licensePlate.trim().isEmpty()) {
+                booking.put("licensePlate", licensePlate);
+            }
 
             booking.put("durationHours", hours);
             booking.put("amountCents", totalPriceCents);
@@ -321,7 +333,9 @@ public class LotRepository {
                             Booking booking =
                                     doc.toObject(Booking.class);
 
-                            bookings.add(booking);
+                            if (booking != null) {
+                                bookings.add(booking);
+                            }
                         }
                     }
 

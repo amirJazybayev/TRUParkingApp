@@ -15,6 +15,8 @@ public class Booking {
     private String userId;
     private String lotId;
     private String spotId;
+    private String lotName;
+    private String licensePlate;
 
     private int spotNumber;
     private int durationHours;
@@ -35,11 +37,34 @@ public class Booking {
 
     @Exclude
     public boolean isActive() {
-        return "SIMULATED_PAID".equals(paymentStatus)
-                && endedAt == null
-                && endsAt != null
-                && endsAt.toDate().getTime()
-                > System.currentTimeMillis();
+        return isActiveAt(System.currentTimeMillis());
+    }
+
+    boolean isActiveAt(long now) {
+        return isPaid() && endedAt == null && endsAt != null
+                && endsAt.toDate().getTime() > now;
+    }
+
+    boolean hasReceiptAt(long now) {
+        Timestamp end = getReceiptEnd();
+        return isPaid() && end != null && (endedAt != null || end.toDate().getTime() <= now);
+    }
+
+    private boolean isPaid() {
+        return "SIMULATED_PAID".equals(paymentStatus);
+    }
+
+    @Exclude
+    public Timestamp getReceiptEnd() {
+        return endedAt == null ? endsAt : endedAt;
+    }
+
+    public String getLotName() {
+        return lotName;
+    }
+
+    public String getLicensePlate() {
+        return licensePlate;
     }
 
     public String getId() {

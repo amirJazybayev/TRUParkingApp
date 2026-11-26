@@ -245,7 +245,7 @@
                         android:elevation="8dp"
                         android:indeterminate="true"
                         android:visibility="gone"
-                        app:indicatorColor="@color/pme_green"
+                        app:indicatorColor="@color/pme_blue"
                         app:indicatorSize="@dimen/progress_size" />
                 </FrameLayout>
 

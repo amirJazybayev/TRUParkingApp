@@ -32,6 +32,8 @@ public class ParkingSessionActivity extends BaseActivity {
     private ListenerRegistration bookingRegistration;
 
     private Button endButton;
+    private Button doneButton;
+    private boolean receiptAvailable;
     private boolean extensionPending = false;
 
     private int currentDurationHours = 0;
@@ -82,10 +84,16 @@ public class ParkingSessionActivity extends BaseActivity {
 
         endButton.setOnClickListener(v -> confirmEndSession());
 
-        Button doneButton =
+        doneButton =
                 findViewById(R.id.button_session_done);
 
         doneButton.setOnClickListener(v -> {
+            if (receiptAvailable) {
+                startActivity(ParkingReceiptActivity.intent(this, bookingId));
+                finish();
+                return;
+            }
+
 
             Intent intent = new Intent(
                     ParkingSessionActivity.this,
@@ -231,6 +239,8 @@ public class ParkingSessionActivity extends BaseActivity {
         }
 
         titleText.setText("Parking Active!");
+        receiptAvailable = false;
+        doneButton.setText(R.string.session_done);
 
         sessionActive = true;
 
@@ -276,6 +286,7 @@ public class ParkingSessionActivity extends BaseActivity {
     }
 
     private void sessionExpired() {
+        showReceiptAction();
         sessionActive = false;
         endButton.setEnabled(false);
 
@@ -391,6 +402,7 @@ public class ParkingSessionActivity extends BaseActivity {
 
     }
     private void sessionEnded() {
+        showReceiptAction();
 
         sessionActive = false;
 
@@ -411,6 +423,11 @@ public class ParkingSessionActivity extends BaseActivity {
         endButton.setEnabled(false);
     }
 
+
+    private void showReceiptAction() {
+        receiptAvailable = true;
+        doneButton.setText(R.string.history_view_receipt);
+    }
 
     private void showExtensionDialog() {
 

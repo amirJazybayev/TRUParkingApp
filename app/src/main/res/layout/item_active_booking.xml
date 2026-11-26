@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="16dp"
+    app:cardBackgroundColor="@color/pme_blue_light"
     app:cardCornerRadius="16dp"
     app:cardElevation="3dp"
     app:strokeWidth="1dp">
@@ -34,7 +35,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="ACTIVE"
-                android:textColor="#2E7D32"
+                android:textColor="@color/pme_blue"
                 android:textStyle="bold"
                 android:textSize="14sp"/>
 
@@ -52,7 +53,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="16dp"
-            android:background="#BDBDBD"/>
+            android:background="@color/pme_grey_light"/>
 
         <TextView
             android:layout_width="match_parent"
@@ -69,7 +70,7 @@
             android:layout_marginTop="4dp"
             android:gravity="center"
             android:text="01:59:59"
-            android:textColor="#2E7D32"
+            android:textColor="@color/pme_blue"
             android:textSize="36sp"
             android:textStyle="bold"/>
 
@@ -101,7 +102,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:backgroundTint="#2E7D32"
+            android:backgroundTint="@color/pme_blue"
             android:textColor="#FFFFFF"
             android:text="View Parking Session"/>
 

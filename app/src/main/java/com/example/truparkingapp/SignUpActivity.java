@@ -220,7 +220,8 @@ public class SignUpActivity extends AppCompatActivity {
                         session.start(false, false, System.currentTimeMillis());
                         Toast.makeText(SignUpActivity.this, R.string.verify_sent,
                                 Toast.LENGTH_LONG).show();
-                        Intent intent = new Intent(SignUpActivity.this, LoginActivity.class);
+                        Intent intent = new Intent(SignUpActivity.this, EditAccountActivity.class);
+                        intent.putExtra(EditAccountActivity.EXTRA_AFTER_SIGN_UP, true);
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                                 | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                         startActivity(intent);

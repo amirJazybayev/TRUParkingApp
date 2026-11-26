@@ -6,7 +6,6 @@ import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -48,12 +47,12 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
     private List<Lot> currentLots;
 
     private LotAdapter adapter;
+    private RecyclerView lotsRecycler;
+    private boolean hasAnimatedLots;
     private TextView summary;
     private TextView errorBanner;
     private TextView emptyText;
     private CircularProgressIndicator progress;
-
-    Button activeBookingsButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,19 +72,10 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
                 .setVisibility(session.isGuest() ? View.VISIBLE : View.GONE);
 
         adapter = new LotAdapter(this);
-        RecyclerView recycler = findViewById(R.id.recycler_lots);
-        recycler.setAdapter(adapter);
+        lotsRecycler = findViewById(R.id.recycler_lots);
+        lotsRecycler.setAdapter(adapter);
 
-        activeBookingsButton = findViewById(R.id.button_active_bookings);
-        activeBookingsButton.setOnClickListener(v -> {
-
-            Intent intent = new Intent(
-                    this,
-                    ActiveBookingsActivity.class
-            );
-
-            startActivity(intent);
-        });
+        setupBottomNavigation(R.id.nav_home);
     }
 
 
@@ -124,7 +114,18 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
         errorBanner.setVisibility(View.GONE);
         emptyText.setVisibility(lots.isEmpty() ? View.VISIBLE : View.GONE);
         currentLots = lots;
-        adapter.submitList(lots);
+        adapter.submitList(lots, () -> {
+            if (!hasAnimatedLots && !lots.isEmpty()) {
+                hasAnimatedLots = true;
+                lotsRecycler.setAlpha(0f);
+                lotsRecycler.setTranslationY(40f * getResources().getDisplayMetrics().density);
+                lotsRecycler.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(1000L)
+                        .start();
+            }
+        });
         watchSpotsOf(lots);
         updateSummary();
     }
@@ -220,13 +221,4 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
         return super.onOptionsItemSelected(item);
     }
 
-    private void logOut() {
-        new UserRepository().signOut();
-        session.end();
-        Toast.makeText(this, R.string.logged_out, Toast.LENGTH_SHORT).show();
-        Intent intent = new Intent(this, LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
-    }
 }

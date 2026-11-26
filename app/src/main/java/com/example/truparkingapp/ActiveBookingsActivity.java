@@ -1,4 +1,3 @@
-
 package com.example.truparkingapp;
 
 import android.content.Intent;
@@ -10,6 +9,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -18,123 +18,65 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public class ActiveBookingsActivity extends BaseActivity {
 
-    private final LotRepository lotRepository =
-            new LotRepository();
-
+    private final LotRepository lotRepository = new LotRepository();
+    private final Handler timerHandler = new Handler(Looper.getMainLooper());
     private ListenerRegistration bookingsRegistration;
-
-    private ActiveBookingsAdapter adapter;
-
+    private ActiveBookingsAdapter activeAdapter;
+    private ParkingHistoryAdapter historyAdapter;
     private ProgressBar progress;
-
     private TextView emptyText;
     private TextView errorText;
     private TextView countText;
-
-    private List<Booking> allBookings = new ArrayList<>();
-
-    private boolean bookingsLoaded = false;
-
-    private final Handler timerHandler =
-            new Handler(Looper.getMainLooper());
+    private List<Booking> allBookings = Collections.emptyList();
+    private long nextExpiry = Long.MAX_VALUE;
 
     private final Runnable refreshCountdowns = new Runnable() {
-
         @Override
         public void run() {
-
-            if (bookingsLoaded) {
-
-                List<Booking> activeBookings =
-                        getActiveBookings();
-
-                if (activeBookings.size()
-                        != adapter.getItemCount()) {
-
-                    showActiveBookings();
-
-                } else {
-
-                    adapter.refreshTimers();
-                }
+            long now = System.currentTimeMillis();
+            if (now >= nextExpiry) {
+                showBookings(now);
+            } else {
+                activeAdapter.refreshTimers();
             }
-
             timerHandler.postDelayed(this, 1000L);
         }
     };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
         super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_active_bookings);
+        WindowInsetsHelper.padForSystemBarsAndKeyboard(findViewById(R.id.active_bookings_root));
+        setupBottomNavigation(R.id.nav_activity);
 
-        setContentView(
-                R.layout.activity_active_bookings
-        );
+        MaterialToolbar toolbar = findViewById(R.id.toolbar_active_bookings);
+        toolbar.setNavigationOnClickListener(view -> finish());
+        progress = findViewById(R.id.progress_active_bookings);
+        emptyText = findViewById(R.id.text_no_active_bookings);
+        errorText = findViewById(R.id.text_active_bookings_error);
+        countText = findViewById(R.id.text_active_booking_count);
 
-        WindowInsetsHelper.padForSystemBarsAndKeyboard(
-                findViewById(R.id.active_bookings_root)
-        );
-
-        MaterialToolbar toolbar = findViewById(
-                R.id.toolbar_active_bookings
-        );
-
-        toolbar.setNavigationOnClickListener(
-                v -> finish()
-        );
-
-        progress = findViewById(
-                R.id.progress_active_bookings
-        );
-
-        emptyText = findViewById(
-                R.id.text_no_active_bookings
-        );
-
-        errorText = findViewById(
-                R.id.text_active_bookings_error
-        );
-
-        countText = findViewById(
-                R.id.text_active_booking_count
-        );
-
-        RecyclerView recycler = findViewById(
-                R.id.recycler_active_bookings
-        );
-
-        adapter = new ActiveBookingsAdapter(
-                this::openParkingSession
-        );
-
-        recycler.setLayoutManager(
-                new LinearLayoutManager(this)
-        );
-
-        recycler.setAdapter(adapter);
-
+        activeAdapter = new ActiveBookingsAdapter(this::openBooking);
+        historyAdapter = new ParkingHistoryAdapter(this::openBooking);
+        RecyclerView recycler = findViewById(R.id.recycler_active_bookings);
+        recycler.setLayoutManager(new LinearLayoutManager(this));
+        recycler.setAdapter(new ConcatAdapter(activeAdapter, historyAdapter));
         recycler.setItemAnimator(null);
     }
 
     @Override
     protected void onStart() {
-
         super.onStart();
-
-        FirebaseUser user =
-                new UserRepository().getCurrentUser();
-
+        FirebaseUser user = new UserRepository().getCurrentUser();
         if (user == null || user.isAnonymous()) {
-
-            Toast.makeText(this,
-                    "Please sign in to view your bookings",
-                    Toast.LENGTH_SHORT).show();
-
+            Toast.makeText(this, R.string.bookings_sign_in, Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -142,134 +84,73 @@ public class ActiveBookingsActivity extends BaseActivity {
         progress.setVisibility(View.VISIBLE);
         errorText.setVisibility(View.GONE);
         emptyText.setVisibility(View.GONE);
+        countText.setText(null);
+        allBookings = Collections.emptyList();
+        nextExpiry = Long.MAX_VALUE;
+        activeAdapter.setBookings(allBookings);
+        historyAdapter.setBookings(allBookings);
 
-        bookingsLoaded = false;
+        bookingsRegistration = lotRepository.listenToUserBookings(user.getUid(),
+                new LotRepository.Listener<List<Booking>>() {
+                    @Override
+                    public void onChanged(List<Booking> bookings) {
+                        allBookings = bookings;
+                        progress.setVisibility(View.GONE);
+                        errorText.setVisibility(View.GONE);
+                        showBookings(System.currentTimeMillis());
+                    }
 
-        allBookings.clear();
-        adapter.setBookings(new ArrayList<>());
-        countText.setText("");
-
-        bookingsRegistration =
-                lotRepository.listenToUserBookings(
-                        user.getUid(),
-
-                        new LotRepository.Listener<List<Booking>>() {
-
-                            @Override
-                            public void onChanged(List<Booking> result) {
-
-                                allBookings = result;
-
-                                bookingsLoaded = true;
-
-                                progress.setVisibility(View.GONE);
-                                errorText.setVisibility(View.GONE);
-
-                                showActiveBookings();
-                            }
-
-                            @Override
-                            public void onError(Exception e) {
-
-                                bookingsLoaded = false;
-
-                                progress.setVisibility(View.GONE);
-                                emptyText.setVisibility(View.GONE);
-
-                                allBookings.clear();
-                                adapter.setBookings(new ArrayList<>());
-                                countText.setText("");
-
-                                errorText.setText(
-                                        "Unable to load bookings. "
-                                                + "Please check your internet connection."
-                                );
-
-                                errorText.setVisibility(View.VISIBLE);
-                            }
-                        });
-
+                    @Override
+                    public void onError(Exception error) {
+                        progress.setVisibility(View.GONE);
+                        errorText.setVisibility(View.VISIBLE);
+                    }
+                });
         timerHandler.post(refreshCountdowns);
     }
 
-    private List<Booking> getActiveBookings() {
-
-        List<Booking> activeBookings = new ArrayList<>();
-
+    private void showBookings(long now) {
+        List<Booking> active = new ArrayList<>();
+        List<Booking> finished = new ArrayList<>();
         for (Booking booking : allBookings) {
-
-            if (booking.isActive()) {
-                activeBookings.add(booking);
+            if (booking.isActiveAt(now)) {
+                active.add(booking);
+            } else if (booking.hasReceiptAt(now)) {
+                finished.add(booking);
             }
         }
 
-        // Display bookings expiring soonest first.
-        activeBookings.sort((first, second) ->
-                first.getEndsAt().compareTo(
-                        second.getEndsAt()
-                )
-        );
+        active.sort(Comparator.comparing(Booking::getEndsAt));
+        finished.sort(Comparator.comparing(Booking::getReceiptEnd).reversed());
+        nextExpiry = active.isEmpty()
+                ? Long.MAX_VALUE : active.get(0).getEndsAt().toDate().getTime();
 
-        return activeBookings;
+        activeAdapter.setBookings(active);
+        historyAdapter.setBookings(finished);
+        int count = active.size();
+        countText.setText(getResources().getQuantityString(R.plurals.active_booking_count, count, count));
+        emptyText.setVisibility(active.isEmpty() && finished.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    private void showActiveBookings() {
-
-        List<Booking> activeBookings =
-                getActiveBookings();
-
-        adapter.setBookings(activeBookings);
-
-        int count = activeBookings.size();
-
-        countText.setText(
-                count == 1
-                        ? "1 active booking"
-                        : count + " active bookings"
-        );
-
-        emptyText.setVisibility(
-                activeBookings.isEmpty()
-                        ? View.VISIBLE
-                        : View.GONE
-        );
-    }
-
-    private void openParkingSession(Booking booking) {
-
-        if (!booking.isActive()
-                || booking.getId() == null) {
-
-            showActiveBookings();
+    private void openBooking(Booking booking) {
+        if (booking.getId() == null) {
             return;
         }
-
-        Intent intent = new Intent(
-                ActiveBookingsActivity.this,
-                ParkingSessionActivity.class
-        );
-
-        intent.putExtra(
-                "bookingId",
-                booking.getId()
-        );
-
-        startActivity(intent);
+        long now = System.currentTimeMillis();
+        if (booking.hasReceiptAt(now)) {
+            startActivity(ParkingReceiptActivity.intent(this, booking.getId()));
+        } else if (booking.isActiveAt(now)) {
+            Intent intent = new Intent(this, ParkingSessionActivity.class);
+            intent.putExtra("bookingId", booking.getId());
+            startActivity(intent);
+        }
     }
 
     @Override
     protected void onStop() {
-
-        timerHandler.removeCallbacks(
-                refreshCountdowns
-        );
-
-        LotRepository.stopListening(
-                bookingsRegistration
-        );
-
+        timerHandler.removeCallbacks(refreshCountdowns);
+        LotRepository.stopListening(bookingsRegistration);
         bookingsRegistration = null;
-
         super.onStop();
     }
 }

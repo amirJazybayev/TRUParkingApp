@@ -14,7 +14,7 @@
         android:text="Spot Reserved!"
         android:textSize="28sp"
         android:textStyle="bold"
-        android:textColor="#2E7D32"/>
+        android:textColor="@color/pme_blue"/>
 
     <TextView
         android:layout_width="wrap_content"
@@ -48,7 +48,7 @@
         android:text="15:00"
         android:textSize="48sp"
         android:textStyle="bold"
-        android:textColor="#2E7D32"/>
+        android:textColor="@color/pme_blue"/>
 
     <TextView
         android:layout_width="wrap_content"
@@ -63,7 +63,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="40dp"
-        android:backgroundTint="#2E7D32"
+        android:backgroundTint="@color/pme_blue"
         android:textColor="#FFFFFF"
         android:text="Continue to Booking"/>
 
@@ -72,7 +72,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:backgroundTint="#D32F2F"
+        android:backgroundTint="@color/pme_error"
         android:textColor="#FFFFFF"
         android:text="Cancel Reservation"/>
 
