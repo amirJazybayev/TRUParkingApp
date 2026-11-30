@@ -3,6 +3,7 @@ package com.example.truparkingapp;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -46,14 +47,35 @@ public class LotRepository {
             int hours,
             String paymentMethod) {
 
-        DocumentReference spotRef = db.collection(LOTS)
-                .document(lotId)
-                .collection(SPOTS)
+        DocumentReference lotRef = db.collection(LOTS).document(lotId);
+        DocumentReference spotRef = lotRef.collection(SPOTS)
                 .document(spotId);
 
-        DocumentReference bookingRef =
-                db.collection("bookings").document();
+        DocumentReference bookingRef = db.collection("bookings").document();
+        return confirmBooking(lotRef, spotRef, bookingRef, userId, expectedExpiry, hours, paymentMethod, true)
+                .continueWithTask(task -> {
+                    Exception error = task.getException();
+                    if (error instanceof FirebaseFirestoreException
+                            && ((FirebaseFirestoreException) error).getCode()
+                            == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                        // Some deployments only allow the original booking fields.
+                        // The denied transaction made no changes, so retry with the same ID.
+                        return confirmBooking(lotRef, spotRef, bookingRef, userId, expectedExpiry,
+                                hours, paymentMethod, false);
+                    }
+                    return task;
+                });
+    }
 
+    private Task<BookingResult> confirmBooking(
+            DocumentReference lotRef,
+            DocumentReference spotRef,
+            DocumentReference bookingRef,
+            String userId,
+            long expectedExpiry,
+            int hours,
+            String paymentMethod,
+            boolean includeReceiptDetails) {
         return db.runTransaction(transaction -> {
 
             if (hours != 1 && hours != 2
@@ -80,11 +102,13 @@ public class LotRepository {
             Timestamp expiry =
                     snapshot.getTimestamp("reservedUntil");
 
-            // Capture receipt details at purchase time, before changing the booking or spot.
-            DocumentSnapshot lot = transaction.get(spotRef.getParent().getParent());
-            DocumentSnapshot user = transaction.get(db.collection("users").document(userId));
-            String lotName = lot.getString("name");
-            String licensePlate = user.getString("licensePlate");
+            Map<String, Object> booking = new HashMap<>();
+            if (includeReceiptDetails) {
+                DocumentSnapshot lot = transaction.get(lotRef);
+                DocumentSnapshot user = transaction.get(db.collection("users").document(userId));
+                addReceiptField(booking, "lotName", lot.getString("name"));
+                addReceiptField(booking, "licensePlate", user.getString("licensePlate"));
+            }
 
             long currentTime = System.currentTimeMillis();
 
@@ -107,19 +131,10 @@ public class LotRepository {
 
             int totalPriceCents = hours * 200;
 
-            // Create the booking record.
-            Map<String, Object> booking = new HashMap<>();
-
             booking.put("userId", userId);
-            booking.put("lotId", lotId);
-            booking.put("spotId", spotId);
+            booking.put("lotId", lotRef.getId());
+            booking.put("spotId", spotRef.getId());
             booking.put("spotNumber", snapshot.getLong("number"));
-            if (lotName != null && !lotName.trim().isEmpty()) {
-                booking.put("lotName", lotName);
-            }
-            if (licensePlate != null && !licensePlate.trim().isEmpty()) {
-                booking.put("licensePlate", licensePlate);
-            }
 
             booking.put("durationHours", hours);
             booking.put("amountCents", totalPriceCents);
@@ -158,6 +173,12 @@ public class LotRepository {
         });
     }
 
+
+    private static void addReceiptField(Map<String, Object> booking, String key, String value) {
+        if (value != null && !value.trim().isEmpty()) {
+            booking.put(key, value);
+        }
+    }
 
     private static final String LOTS = "lots";
     private static final String SPOTS = "spots";
