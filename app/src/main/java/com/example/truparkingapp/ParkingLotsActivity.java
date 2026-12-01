@@ -201,9 +201,7 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
 
     @Override
     public void onShowOnMap(Lot lot) {
-        // Placeholder until the lot location is added to the data.
-        Toast.makeText(this, getString(R.string.show_on_map_coming_soon, lot.getName()),
-                Toast.LENGTH_SHORT).show();
+        startActivity(LotMapActivity.newIntent(this, lot.getId()));
     }
 
     @Override

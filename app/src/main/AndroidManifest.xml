@@ -14,6 +14,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TRUParkingApp">
 
+        <!-- Maps SDK key, filled in from MAPS_API_KEY in local.properties by the Secrets Gradle plugin -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
+
         <!-- Launcher: goes straight to the parking lots list when a session is still valid -->
         <activity
             android:name=".LoginActivity"
@@ -34,6 +39,10 @@
             android:exported="false" />
         <activity
             android:name=".SpotGridActivity"
+            android:exported="false"
+            android:parentActivityName=".ParkingLotsActivity" />
+        <activity
+            android:name=".LotMapActivity"
             android:exported="false"
             android:parentActivityName=".ParkingLotsActivity" />
         <activity

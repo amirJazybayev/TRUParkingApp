@@ -4,6 +4,7 @@ import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.GeoPoint;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -202,6 +203,7 @@ public class LotRepository {
                     if (snapshot != null) {
                         for (QueryDocumentSnapshot doc : snapshot) {
                             Lot lot = doc.toObject(Lot.class);
+                            readLocation(lot, doc.getData());
                             if (lot.isActive()) {
                                 lots.add(lot);
                             }
@@ -209,6 +211,48 @@ public class LotRepository {
                     }
                     listener.onChanged(lots);
                 });
+    }
+
+    /**
+     * Lots store their position as one Firestore geopoint field (shown as
+     * [lat° N, lng° W] in the console) instead of separate latitude/longitude
+     * numbers. Copies the first geopoint found in the document into the lot,
+     * whatever the field is called. A map field with lat/lng (or
+     * latitude/longitude) keys is accepted too.
+     */
+    private static void readLocation(Lot lot, Map<String, Object> data) {
+        if (lot.getLatitude() != 0 && lot.getLongitude() != 0) {
+            return; // already has separate latitude/longitude fields
+        }
+        for (Object value : data.values()) {
+            if (value instanceof GeoPoint) {
+                GeoPoint point = (GeoPoint) value;
+                lot.setLatitude(point.getLatitude());
+                lot.setLongitude(point.getLongitude());
+                return;
+            }
+        }
+        for (Object value : data.values()) {
+            if (value instanceof Map) {
+                Map<?, ?> map = (Map<?, ?>) value;
+                Double lat = asDouble(map.get("lat"), map.get("latitude"));
+                Double lng = asDouble(map.get("lng"), map.get("long"), map.get("longitude"));
+                if (lat != null && lng != null) {
+                    lot.setLatitude(lat);
+                    lot.setLongitude(lng);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static Double asDouble(Object... candidates) {
+        for (Object candidate : candidates) {
+            if (candidate instanceof Number) {
+                return ((Number) candidate).doubleValue();
+            }
+        }
+        return null;
     }
 
     /** Live list of one lot's spots, ordered by the painted spot number. */
