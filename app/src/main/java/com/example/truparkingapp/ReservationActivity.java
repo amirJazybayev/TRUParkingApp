@@ -18,6 +18,7 @@ import java.util.Locale;
 public class ReservationActivity extends BaseActivity {
 
     private TextView timerText;
+    private CountdownRingView timerRing;
     private Button cancelButton;
     private Button continueButton;
 
@@ -37,6 +38,7 @@ public class ReservationActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_reservation);
+        WindowInsetsHelper.padForSystemBarsAndKeyboard(findViewById(R.id.reservation_root));
 
         lotId = getIntent().getStringExtra("lotId");
         spotId = getIntent().getStringExtra("spotId");
@@ -50,6 +52,7 @@ public class ReservationActivity extends BaseActivity {
 
         TextView spotText = findViewById(R.id.text_reserved_spot);
         timerText = findViewById(R.id.text_reservation_timer);
+        timerRing = findViewById(R.id.reservation_timer_ring);
         cancelButton = findViewById(R.id.button_cancel_reservation);
         continueButton = findViewById(R.id.button_continue_booking);
 
@@ -149,6 +152,8 @@ public class ReservationActivity extends BaseActivity {
 
         long remainingTime = reservedUntil - System.currentTimeMillis();
 
+        timerRing.setRemaining(remainingTime, 15 * 60_000L);
+
         if (remainingTime <= 0) {
             reservationExpired();
             return;
@@ -158,6 +163,7 @@ public class ReservationActivity extends BaseActivity {
 
             @Override
             public void onTick(long millisUntilFinished) {
+                timerRing.setRemaining(millisUntilFinished, 15 * 60_000L);
 
                 long totalSeconds = (millisUntilFinished + 999) / 1000;
                 long minutes = totalSeconds / 60;
@@ -180,6 +186,7 @@ public class ReservationActivity extends BaseActivity {
 
     private void reservationExpired() {
 
+        timerRing.setRemaining(0, 1);
         timerText.setText("00:00");
         cancelButton.setEnabled(false);
         continueButton.setEnabled(false);

@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/reservation_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:background="@color/pme_background">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center_horizontal"
     android:padding="24dp">
@@ -10,7 +16,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="48dp"
+        android:layout_marginTop="24dp"
         android:text="Spot Reserved!"
         android:textSize="28sp"
         android:textStyle="bold"
@@ -28,27 +34,50 @@
         android:id="@+id/text_reserved_spot"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="40dp"
+        android:layout_marginTop="24dp"
         android:text="Spot"
         android:textSize="26sp"
         android:textStyle="bold"/>
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="32dp"
-        android:text="Time remaining"
-        android:textSize="18sp"/>
-
-    <TextView
-        android:id="@+id/text_reservation_timer"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="15:00"
-        android:textSize="48sp"
-        android:textStyle="bold"
-        android:textColor="@color/pme_blue"/>
+    <FrameLayout
+        android:layout_width="240dp"
+        android:layout_height="240dp"
+        android:layout_marginTop="24dp">
+        <com.example.truparkingapp.CountdownRingView
+            android:id="@+id/reservation_timer_ring"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:padding="16dp"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/text_reservation_timer"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center"
+                android:maxLines="1"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="20sp"
+                android:autoSizeMaxTextSize="40sp"
+                android:autoSizeStepGranularity="1sp"
+                android:text="15:00"
+                android:textSize="40sp"
+                android:textStyle="bold"
+                android:textColor="@color/pme_blue" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:text="@string/reservation_time_remaining"
+                android:textSize="14sp"
+                android:textColor="@color/pme_text_secondary" />
+        </LinearLayout>
+    </FrameLayout>
 
     <TextView
         android:layout_width="wrap_content"
@@ -62,7 +91,7 @@
         android:id="@+id/button_continue_booking"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="40dp"
+        android:layout_marginTop="24dp"
         android:backgroundTint="@color/pme_blue"
         android:textColor="#FFFFFF"
         android:text="Continue to Booking"/>
@@ -77,3 +106,4 @@
         android:text="Cancel Reservation"/>
 
 </LinearLayout>
+</ScrollView>

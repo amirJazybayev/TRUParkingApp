@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:title="@string/nav_my_activity"
-        app:navigationIcon="@android:drawable/ic_menu_revert"/>
+        />
 
     <TextView
         android:layout_width="match_parent"

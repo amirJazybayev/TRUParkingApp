@@ -188,4 +188,6 @@
     <string name="delete_account_failed">Unable to delete your account. Please try again.</string>
 
     <string name="delete_account_active_parking">Please end your active parking sessions before deleting your account.</string>
+    <string name="reservation_time_remaining">Time remaining</string>
+    <string name="session_time_remaining">Parking time remaining</string>
 </resources>

@@ -16,7 +16,7 @@
         android:layout_height="?attr/actionBarSize"
         android:background="@color/pme_background"
         app:navigationContentDescription="@string/action_back"
-        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:navigationIcon="@drawable/ic_back_arrow"
         app:title="@string/lot_map_title"
         app:titleTextColor="@color/pme_navy" />
 

@@ -1,13 +1,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Base.Theme.TRUParkingApp" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.Theme.TRUParkingApp" parent="Theme.Material3.Light.NoActionBar">
         <!-- Customize your light theme here. -->
         <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
     </style>
 
-    <!-- ParkingMadeEasy look: light grey background, navy text, blue accent.
-         Set here (not in Base) so it also applies in dark mode. -->
+    <!-- Consistent light ParkingMadeEasy palette in both device modes. -->
     <style name="Theme.TRUParkingApp" parent="Base.Theme.TRUParkingApp">
+        <item name="android:textColorPrimary">@color/pme_navy</item>
+        <item name="android:textColorSecondary">@color/pme_text_secondary</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="colorPrimary">@color/pme_blue</item>
         <item name="colorOnPrimary">@color/white</item>
         <item name="colorPrimaryContainer">@color/pme_blue_light</item>

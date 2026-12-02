@@ -23,6 +23,7 @@ public class ParkingSessionActivity extends BaseActivity {
     private TextView titleText;
     private TextView detailsText;
     private TextView timerText;
+    private CountdownRingView timerRing;
     private TextView endTimeText;
 
     private Button extendButton;
@@ -67,6 +68,7 @@ public class ParkingSessionActivity extends BaseActivity {
                 findViewById(R.id.text_session_details);
 
         timerText = findViewById(R.id.text_session_timer);
+        timerRing = findViewById(R.id.session_timer_ring);
 
         endTimeText =
                 findViewById(R.id.text_session_end_time);
@@ -248,6 +250,8 @@ public class ParkingSessionActivity extends BaseActivity {
         long remaining =
                 endTime - System.currentTimeMillis();
 
+        timerRing.setRemaining(remaining, currentDurationHours * 3_600_000L);
+
         if (remaining <= 0) {
             sessionExpired();
             return;
@@ -276,6 +280,7 @@ public class ParkingSessionActivity extends BaseActivity {
 
             @Override
             public void onTick(long millisUntilFinished) {
+                timerRing.setRemaining(millisUntilFinished, currentDurationHours * 3_600_000L);
 
                 long totalSeconds =
                         (millisUntilFinished + 999) / 1000;
@@ -306,6 +311,7 @@ public class ParkingSessionActivity extends BaseActivity {
         endButton.setEnabled(false);
 
         titleText.setText("Parking Session Ended");
+        timerRing.setRemaining(0, 1);
         timerText.setText("00:00:00");
 
         extendButton.setEnabled(false);
@@ -432,6 +438,7 @@ public class ParkingSessionActivity extends BaseActivity {
 
         titleText.setText("Parking Session Ended");
 
+        timerRing.setRemaining(0, 1);
         timerText.setText("00:00:00");
 
         endTimeText.setText(
