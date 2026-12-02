@@ -134,25 +134,81 @@ public class SpotGridActivity extends BaseActivity {
         spotsRegistration = null;
         refreshHandler.removeCallbacks(refreshExpiredHolds);
     }
-    
-    public void onSpotClicked(Spot spot){
-        if(reservationPending) return;
-        if(session.isGuest()){
-            Toast.makeText(this, "Please sign in to reserve a parking spot.", Toast.LENGTH_SHORT).show();
+
+
+    public void onSpotClicked(Spot spot) {
+
+        if (reservationPending || spot == null) {
             return;
         }
-        if(!spot.isAvailable()){
-            Toast.makeText(this, "This spot is no longer available, or your reservation was not permitted.", Toast.LENGTH_SHORT).show();
-            return;
+
+        String lotName = getIntent()
+                .getStringExtra(EXTRA_LOT_NAME);
+
+        if (lotName == null || lotName.trim().isEmpty()) {
+            lotName = lotId;
         }
-        String type = spot.getType() == null ? "REGULAR" : spot.getType();
-        new MaterialAlertDialogBuilder(this).setTitle("Reserve spot "+spot.getNumber())
-                .setMessage("Type: "+type+"\nHold duration: 15 minutes\n\nThis spot will be temporarily reserved for you.")
-                .setNegativeButton("Cancel Spot",null)
-                .setPositiveButton("Reserve Spot",(dialog,which)->reserveSpot(spot))
-                .show();
+
+        String type = spot.getType();
+
+        if (type == null || type.trim().isEmpty()) {
+            type = "Regular";
+        } else {
+            type = type.replace("_", " ");
+        }
+
+        boolean available = spot.isAvailable();
+
+        boolean guest = session.isGuest();
+
+        String message =
+                "Parking Lot: " + lotName
+                        + "\nParking Spot: " + spot.getNumber()
+                        + "\nSpot Type: " + type
+                        + "\nAvailability: "
+                        + (available ? "Available" : "Unavailable")
+                        + "\nHourly Rate: $2.00"
+                        + "\nReservation Hold: 15 minutes";
+
+        MaterialAlertDialogBuilder builder =
+                new MaterialAlertDialogBuilder(this)
+
+                        .setTitle(
+                                "Parking Spot " + spot.getNumber()
+                        )
+
+                        .setNegativeButton("Close", null);
+
+        if (!available) {
+
+            builder.setMessage(
+                    message + "\n\nThis spot is currently unavailable."
+            );
+
+        } else if (guest) {
+
+            builder.setMessage(
+                    message + "\n\nPlease sign in to reserve this spot."
+            );
+
+        } else {
+
+            builder.setMessage(
+                    message
+                            + "\n\nThis spot will be temporarily "
+                            + "reserved for you."
+            );
+
+            builder.setPositiveButton(
+                    "Reserve Spot",
+                    (dialog, which) -> reserveSpot(spot)
+            );
+        }
+
+        builder.show();
     }
-    
+
+
     public void reserveSpot(Spot spot){
         FirebaseUser user = new UserRepository().getCurrentUser();
         if(user == null || user.isAnonymous()){

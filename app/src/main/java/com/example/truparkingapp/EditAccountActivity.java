@@ -162,17 +162,60 @@ public class EditAccountActivity extends BaseActivity {
         });
     }
 
+
     private void enableEditing() {
+
         formReady = true;
+
         status.setVisibility(View.GONE);
+
         setInputsEnabled(true);
+
         dismissButton.setEnabled(true);
+
         saveButton.setText(R.string.profile_save);
+
         saveButton.setEnabled(true);
-        saveButton.setOnClickListener(view -> observeSave(users.updatePersonalDetails(uid,
-                text(fullName), text(truId), text(licensePlate), text(vehicleMake), text(vehicleModel),
-                saveState.photoChanged, saveState.photo)));
+
+        saveButton.setOnClickListener(view -> {
+
+            String plate = LicensePlateValidator.normalize(
+                    text(licensePlate)
+            );
+
+            // Vehicle registration is optional during
+            // account creation, but mandatory for parking.
+            if (!plate.isEmpty()
+                    && !LicensePlateValidator.isValid(plate)) {
+
+                licensePlate.setError(
+                        "Enter a valid license plate (2–8 letters or numbers)"
+                );
+
+                licensePlate.requestFocus();
+
+                return;
+            }
+
+            licensePlate.setError(null);
+
+            licensePlate.setText(plate);
+
+            observeSave(
+                    users.updatePersonalDetails(
+                            uid,
+                            text(fullName),
+                            text(truId),
+                            plate,
+                            text(vehicleMake),
+                            text(vehicleModel),
+                            saveState.photoChanged,
+                            saveState.photo
+                    )
+            );
+        });
     }
+
 
     private void onPhotoSelected(Uri uri) {
         if (uri != null && canUpdateScreen()) {

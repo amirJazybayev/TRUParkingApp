@@ -52,6 +52,31 @@
             android:textSize="16sp"
             android:textColor="@color/pme_error"/>
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Registered Vehicle"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/text_booking_vehicle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Loading vehicle information..."
+            android:textSize="17sp"/>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_edit_booking_vehicle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Edit Vehicle Information"
+            style="@style/Widget.TRUParking.Button.Secondary"/>
+
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

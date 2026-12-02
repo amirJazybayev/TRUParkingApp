@@ -292,10 +292,19 @@ public class MyDetailsActivity extends BaseActivity {
                         .create();
 
         loadingDialog.show();
+        FirebaseUser deletingUser = users.getCurrentUser();
 
+        String deletingUserId =
+                deletingUser == null
+                        ? null
+                        : deletingUser.getUid();
         users.deleteAccount(password)
-
                 .addOnSuccessListener(unused -> {
+
+                    ParkingNotificationScheduler.cancelAllForUser(
+                            getApplicationContext(),
+                            deletingUserId
+                    );
 
                     deletionPending = false;
 

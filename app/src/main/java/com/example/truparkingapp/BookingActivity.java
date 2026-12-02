@@ -8,7 +8,8 @@ import android.widget.Button;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
-
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Source;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
@@ -26,7 +27,13 @@ public class BookingActivity extends BaseActivity {
 
     private int selectedHours = 1;
     private int totalPriceCents = HOURLY_RATE_CENTS;
+    private TextView vehicleText;
 
+    private String confirmedLicensePlate = "";
+
+    private boolean vehicleVerified = false;
+
+    private int vehicleLoadGeneration = 0;
     private TextView timerText;
     private TextView totalText;
     private RadioGroup durationGroup;
@@ -65,7 +72,18 @@ public class BookingActivity extends BaseActivity {
         totalText = findViewById(R.id.text_booking_total);
         durationGroup = findViewById(R.id.radio_parking_duration);
         paymentButton = findViewById(R.id.button_proceed_payment);
+        vehicleText = findViewById(R.id.text_booking_vehicle);
 
+        findViewById(R.id.button_edit_booking_vehicle)
+                .setOnClickListener(v -> {
+
+                    Intent intent = new Intent(
+                            BookingActivity.this,
+                            EditAccountActivity.class
+                    );
+
+                    startActivity(intent);
+                });
         Button backButton =
                 findViewById(R.id.button_back_reservation);
 
@@ -102,6 +120,10 @@ public class BookingActivity extends BaseActivity {
         }
 
         startCountdown();
+
+        if (isFinishing()) return;
+
+        loadRegisteredVehicle(user.getUid());
 
         if (isFinishing()) return;
 
@@ -149,7 +171,7 @@ public class BookingActivity extends BaseActivity {
                     }
 
                     reservationVerified = true;
-                    paymentButton.setEnabled(true);
+                    updatePaymentButton();
                 }
         );
     }
@@ -252,6 +274,18 @@ public class BookingActivity extends BaseActivity {
                     Toast.LENGTH_SHORT).show();
             return;
         }
+        if (!vehicleVerified
+                || !LicensePlateValidator.isValid(
+                confirmedLicensePlate)) {
+
+            Toast.makeText(
+                    this,
+                    "Please register a valid license plate first.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
 
         Intent intent = new Intent(
                 BookingActivity.this,
@@ -263,6 +297,10 @@ public class BookingActivity extends BaseActivity {
         intent.putExtra("spotNumber", spotNumber);
         intent.putExtra("reservedUntil", reservedUntil);
         intent.putExtra("selectedHours", selectedHours);
+        intent.putExtra(
+                "licensePlate",
+                confirmedLicensePlate
+        );
 
         startActivityForResult(intent, 200);
     }
@@ -284,6 +322,11 @@ public class BookingActivity extends BaseActivity {
     protected void onStop() {
 
         reservationVerified = false;
+        vehicleVerified = false;
+
+        vehicleLoadGeneration++;
+
+        confirmedLicensePlate = "";
 
         if (countDownTimer != null) {
             countDownTimer.cancel();
@@ -294,4 +337,116 @@ public class BookingActivity extends BaseActivity {
 
         super.onStop();
     }
+
+    private void updatePaymentButton() {
+
+        paymentButton.setEnabled(
+                reservationVerified
+                        && vehicleVerified
+                        && reservedUntil > System.currentTimeMillis()
+        );
+    }
+
+
+    private void loadRegisteredVehicle(String uid) {
+
+        int generation = ++vehicleLoadGeneration;
+
+        vehicleVerified = false;
+
+        confirmedLicensePlate = "";
+
+        vehicleText.setText(
+                "Loading registered vehicle..."
+        );
+
+        updatePaymentButton();
+
+        FirebaseFirestore.getInstance()
+                .collection("users")
+                .document(uid)
+                .get(Source.SERVER)
+
+                .addOnSuccessListener(document -> {
+
+                    if (isFinishing()
+                            || isDestroyed()
+                            || generation != vehicleLoadGeneration) {
+                        return;
+                    }
+
+                    String plate =
+                            document.getString("licensePlate");
+
+                    String make =
+                            document.getString("vehicleMake");
+
+                    String model =
+                            document.getString("vehicleModel");
+
+                    if (!document.exists()
+                            || !LicensePlateValidator.isValid(plate)
+                            || !LicensePlateValidator.normalize(plate)
+                            .equals(plate)) {
+
+                        vehicleVerified = false;
+
+                        vehicleText.setText(
+                                "No valid license plate registered.\n"
+                                        + "Please add or update your vehicle information."
+                        );
+
+                        updatePaymentButton();
+
+                        return;
+                    }
+
+                    confirmedLicensePlate = plate;
+
+                    String vehicleName =
+                            (make == null ? "" : make)
+                                    + " "
+                                    + (model == null ? "" : model);
+
+                    vehicleName = vehicleName.trim();
+
+                    String details =
+                            "License Plate: "
+                                    + confirmedLicensePlate;
+
+                    if (!vehicleName.isEmpty()) {
+
+                        details += "\nVehicle: " + vehicleName;
+                    }
+
+                    vehicleText.setText(details);
+
+                    vehicleVerified = true;
+
+                    updatePaymentButton();
+
+                })
+
+                .addOnFailureListener(error -> {
+
+                    if (isFinishing()
+                            || isDestroyed()
+                            || generation != vehicleLoadGeneration) {
+                        return;
+                    }
+
+                    vehicleVerified = false;
+
+                    confirmedLicensePlate = "";
+
+                    vehicleText.setText(
+                            "Unable to verify vehicle information. "
+                                    + "Check your internet connection "
+                                    + "and reopen this screen."
+                    );
+
+                    updatePaymentButton();
+                });
+    }
+
 }

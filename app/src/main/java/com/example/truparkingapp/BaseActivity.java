@@ -75,18 +75,24 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     protected void logOut() {
-        new UserRepository().signOut();
-        session.end();
-        Toast.makeText(this, R.string.logged_out, Toast.LENGTH_SHORT).show();
-        Intent intent = new Intent(this, LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
-    }
 
+        com.google.firebase.auth.FirebaseUser user =
+                new UserRepository().getCurrentUser();
+
+        if (user != null) {
+
+            ParkingNotificationScheduler.cancelAllForUser(
+                    getApplicationContext(),
+                    user.getUid()
+            );
+        }
+
+        new UserRepository().signOut();
+    }
     @Override
     public void onUserInteraction() {
         super.onUserInteraction();
         session.touch(System.currentTimeMillis());
     }
+
 }

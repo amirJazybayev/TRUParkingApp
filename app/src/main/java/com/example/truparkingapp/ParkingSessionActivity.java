@@ -163,7 +163,15 @@ public class ParkingSessionActivity extends BaseActivity {
                                 return;
                             }
                             if (snapshot.getTimestamp("endedAt") != null) {
+
+                                ParkingNotificationScheduler.cancel(
+                                        getApplicationContext(),
+                                        bookingId,
+                                        user.getUid()
+                                );
+
                                 sessionEnded();
+
                                 return;
                             }
                             String lotId = snapshot.getString("lotId");
@@ -218,7 +226,14 @@ public class ParkingSessionActivity extends BaseActivity {
                                     "Parking expires at: "
                                             + formatter.format(endsAt.toDate())
                             );
-
+                            ParkingNotificationScheduler.schedule(
+                                    getApplicationContext(),
+                                    bookingId,
+                                    user.getUid(),
+                                    lotId,
+                                    spotNumber,
+                                    endsAt.toDate().getTime()
+                            );
                             startCountdown(endsAt.toDate().getTime());
 
                         });
@@ -354,7 +369,11 @@ public class ParkingSessionActivity extends BaseActivity {
                 user.getUid()
 
         ).addOnSuccessListener(unused -> {
-
+            ParkingNotificationScheduler.cancel(
+                    getApplicationContext(),
+                    bookingId,
+                    user.getUid()
+            );
             endingPending = false;
 
             if (isFinishing() || isDestroyed()) return;

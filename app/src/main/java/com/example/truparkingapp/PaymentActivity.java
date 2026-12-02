@@ -35,6 +35,7 @@ public class PaymentActivity extends BaseActivity {
     private ProgressBar progress;
 
     private CountDownTimer countDownTimer;
+    private String licensePlate;
 
     private final LotRepository lotRepository =
             new LotRepository();
@@ -51,6 +52,8 @@ public class PaymentActivity extends BaseActivity {
         lotId = getIntent().getStringExtra("lotId");
         spotId = getIntent().getStringExtra("spotId");
         spotNumber = getIntent().getStringExtra("spotNumber");
+        licensePlate = getIntent()
+                .getStringExtra("licensePlate");
 
         reservedUntil = getIntent().getLongExtra(
                 "reservedUntil", 0
@@ -60,10 +63,20 @@ public class PaymentActivity extends BaseActivity {
                 "selectedHours", 0
         );
 
-        if (lotId == null || spotId == null
+        if (lotId == null
+                || spotId == null
                 || reservedUntil <= 0
-                || !isValidDuration(selectedHours)) {
+                || !isValidDuration(selectedHours)
+                || !LicensePlateValidator.isValid(licensePlate)) {
+
+            Toast.makeText(
+                    this,
+                    "Invalid booking or vehicle information.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
             finish();
+
             return;
         }
 
@@ -88,6 +101,7 @@ public class PaymentActivity extends BaseActivity {
         detailsText.setText(
                 "Parking Lot: " + lotId
                         + "\nParking Spot: " + spotNumber
+                        + "\nLicense Plate: " + licensePlate
                         + "\nDuration: " + selectedHours + " hour(s)"
         );
 
@@ -216,10 +230,18 @@ public class PaymentActivity extends BaseActivity {
                 user.getUid(),
                 reservedUntil,
                 selectedHours,
-                paymentMethod
+                paymentMethod,
+                licensePlate
 
         ).addOnSuccessListener(booking -> {
-
+            ParkingNotificationScheduler.schedule(
+                    getApplicationContext(),
+                    booking.bookingId,
+                    user.getUid(),
+                    lotId,
+                    spotNumber,
+                    booking.endsAt
+            );
             paymentPending = false;
 
             if (countDownTimer != null) {

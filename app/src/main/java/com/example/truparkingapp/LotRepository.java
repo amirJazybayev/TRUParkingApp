@@ -39,6 +39,7 @@ public class LotRepository {
         }
     }
 
+
     public Task<BookingResult> confirmBooking(
             String lotId,
             String spotId,
@@ -46,27 +47,30 @@ public class LotRepository {
             String userId,
             long expectedExpiry,
             int hours,
-            String paymentMethod) {
+            String paymentMethod,
+            String expectedLicensePlate) {
 
-        DocumentReference lotRef = db.collection(LOTS).document(lotId);
-        DocumentReference spotRef = lotRef.collection(SPOTS)
-                .document(spotId);
+        DocumentReference lotRef =
+                db.collection(LOTS).document(lotId);
 
-        DocumentReference bookingRef = db.collection("bookings").document();
-        return confirmBooking(lotRef, spotRef, bookingRef, userId, expectedExpiry, hours, paymentMethod, true)
-                .continueWithTask(task -> {
-                    Exception error = task.getException();
-                    if (error instanceof FirebaseFirestoreException
-                            && ((FirebaseFirestoreException) error).getCode()
-                            == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                        // Some deployments only allow the original booking fields.
-                        // The denied transaction made no changes, so retry with the same ID.
-                        return confirmBooking(lotRef, spotRef, bookingRef, userId, expectedExpiry,
-                                hours, paymentMethod, false);
-                    }
-                    return task;
-                });
+        DocumentReference spotRef =
+                lotRef.collection(SPOTS).document(spotId);
+
+        DocumentReference bookingRef =
+                db.collection("bookings").document();
+
+        return confirmBooking(
+                lotRef,
+                spotRef,
+                bookingRef,
+                userId,
+                expectedExpiry,
+                hours,
+                paymentMethod,
+                expectedLicensePlate
+        );
     }
+
 
     private Task<BookingResult> confirmBooking(
             DocumentReference lotRef,
@@ -76,7 +80,7 @@ public class LotRepository {
             long expectedExpiry,
             int hours,
             String paymentMethod,
-            boolean includeReceiptDetails) {
+            String expectedLicensePlate) {
         return db.runTransaction(transaction -> {
 
             if (hours != 1 && hours != 2
@@ -104,12 +108,64 @@ public class LotRepository {
                     snapshot.getTimestamp("reservedUntil");
 
             Map<String, Object> booking = new HashMap<>();
-            if (includeReceiptDetails) {
-                DocumentSnapshot lot = transaction.get(lotRef);
-                DocumentSnapshot user = transaction.get(db.collection("users").document(userId));
-                addReceiptField(booking, "lotName", lot.getString("name"));
-                addReceiptField(booking, "licensePlate", user.getString("licensePlate"));
+
+            DocumentSnapshot lot = transaction.get(lotRef);
+
+            DocumentSnapshot user = transaction.get(
+                    db.collection("users").document(userId)
+            );
+
+            if (!user.exists()) {
+
+                throw new IllegalStateException(
+                        "User profile does not exist"
+                );
             }
+
+            if (!lot.exists() || !Boolean.TRUE.equals(
+                    lot.getBoolean("active"))) {
+
+                throw new IllegalStateException(
+                        "This parking lot is unavailable"
+                );
+            }
+
+            String registeredPlate =
+                    user.getString("licensePlate");
+
+            if (!LicensePlateValidator.isValid(registeredPlate)) {
+
+                throw new IllegalStateException(
+                        "Please register a valid license plate first"
+                );
+            }
+
+            if (!registeredPlate.equals(
+                    LicensePlateValidator.normalize(registeredPlate))) {
+
+                throw new IllegalStateException(
+                        "Please update your registered license plate"
+                );
+            }
+
+            if (!registeredPlate.equals(expectedLicensePlate)) {
+
+                throw new IllegalStateException(
+                        "Vehicle information has changed. "
+                                + "Return to booking and confirm your vehicle again."
+                );
+            }
+
+            addReceiptField(
+                    booking,
+                    "lotName",
+                    lot.getString("name")
+            );
+
+            booking.put(
+                    "licensePlate",
+                    registeredPlate
+            );
 
             long currentTime = System.currentTimeMillis();
 

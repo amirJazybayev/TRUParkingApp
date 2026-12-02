@@ -95,7 +95,9 @@ public class SpotGridAdapter extends RecyclerView.Adapter<SpotGridAdapter.SpotVi
             tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             tile.setText(String.valueOf(spot.getNumber()));
             if(free){
-                tile.setOnClickListener(v -> clickListener.onSpotClicked(spot));
+                tile.setOnClickListener(
+                        v -> clickListener.onSpotClicked(spot)
+                );
                 tile.setClickable(true);
                 tile.setFocusable(true);
             }else{

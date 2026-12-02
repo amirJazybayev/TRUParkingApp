@@ -69,6 +69,10 @@ public class ActiveBookingsActivity extends BaseActivity {
         recycler.setLayoutManager(new LinearLayoutManager(this));
         recycler.setAdapter(new ConcatAdapter(activeAdapter, historyAdapter));
         recycler.setItemAnimator(null);
+        FirebaseUser testUser =
+                new UserRepository().getCurrentUser();
+
+
     }
 
     @Override
@@ -93,11 +97,49 @@ public class ActiveBookingsActivity extends BaseActivity {
         bookingsRegistration = lotRepository.listenToUserBookings(user.getUid(),
                 new LotRepository.Listener<List<Booking>>() {
                     @Override
+
                     public void onChanged(List<Booking> bookings) {
+
                         allBookings = bookings;
+
                         progress.setVisibility(View.GONE);
+
                         errorText.setVisibility(View.GONE);
-                        showBookings(System.currentTimeMillis());
+
+                        long now = System.currentTimeMillis();
+
+                        for (Booking booking : bookings) {
+
+                            if (booking.getId() == null) {
+                                continue;
+                            }
+
+                            if (booking.isActiveAt(now)) {
+
+                                ParkingNotificationScheduler.schedule(
+                                        getApplicationContext(),
+                                        booking.getId(),
+                                        user.getUid(),
+                                        booking.getLotId(),
+                                        String.valueOf(
+                                                booking.getSpotNumber()
+                                        ),
+                                        booking.getEndsAt()
+                                                .toDate()
+                                                .getTime()
+                                );
+
+                            } else if (booking.getEndedAt() != null) {
+
+                                ParkingNotificationScheduler.cancel(
+                                        getApplicationContext(),
+                                        booking.getId(),
+                                        user.getUid()
+                                );
+                            }
+                        }
+
+                        showBookings(now);
                     }
 
                     @Override

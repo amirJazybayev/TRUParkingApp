@@ -1,9 +1,14 @@
+import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.services)
     alias(libs.plugins.secrets.gradle.plugin)
 }
+val localProperties = Properties()
 
+rootProject.file("local.properties").inputStream().use {
+    localProperties.load(it)
+}
 android {
     namespace = "com.example.truparkingapp"
     compileSdk {
@@ -11,6 +16,8 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["MAPS_API_KEY"] =
+            localProperties.getProperty("MAPS_API_KEY", "")
         applicationId = "com.example.truparkingapp"
         minSdk = 24
         targetSdk = 37

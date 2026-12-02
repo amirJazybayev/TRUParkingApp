@@ -21,7 +21,11 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.WriteBatch;
+import android.Manifest;
+import android.os.Build;
+import android.content.pm.PackageManager;
 
+import androidx.core.content.ContextCompat;
 import java.util.HashMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -76,6 +80,7 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
         lotsRecycler.setAdapter(adapter);
 
         setupBottomNavigation(R.id.nav_home);
+        requestNotificationPermission();
     }
 
 
@@ -218,5 +223,48 @@ public class ParkingLotsActivity extends BaseActivity implements LotAdapter.OnLo
         }
         return super.onOptionsItemSelected(item);
     }
+    private void requestNotificationPermission() {
 
+        ParkingNotificationScheduler
+                .createNotificationChannel(this);
+
+        if (session.isGuest()) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT
+                >= Build.VERSION_CODES.TIRAMISU) {
+
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED) {
+
+                boolean alreadyAsked =
+                        getPreferences(MODE_PRIVATE)
+                                .getBoolean(
+                                        "notification_permission_asked",
+                                        false
+                                );
+
+                if (!alreadyAsked) {
+
+                    getPreferences(MODE_PRIVATE)
+                            .edit()
+                            .putBoolean(
+                                    "notification_permission_asked",
+                                    true
+                            )
+                            .apply();
+
+                    requestPermissions(
+                            new String[]{
+                                    Manifest.permission.POST_NOTIFICATIONS
+                            },
+                            301
+                    );
+                }
+            }
+        }
+    }
 }

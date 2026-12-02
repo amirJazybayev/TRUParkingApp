@@ -89,10 +89,40 @@ public class LotMapActivity extends BaseActivity implements OnMapReadyCallback {
 
     @Override
     public void onMapReady(@NonNull GoogleMap googleMap) {
+
         map = googleMap;
+
         map.getUiSettings().setZoomControlsEnabled(true);
-        map.getUiSettings().setMapToolbarEnabled(false); // no "get directions" buttons
-        map.moveCamera(CameraUpdateFactory.newLatLngZoom(TRU_CAMPUS, CAMPUS_ZOOM));
+
+        map.getUiSettings().setMapToolbarEnabled(false);
+
+        map.moveCamera(
+                CameraUpdateFactory.newLatLngZoom(
+                        TRU_CAMPUS,
+                        CAMPUS_ZOOM
+                )
+        );
+
+        // Open the parking grid when the user
+        // taps the marker's information window.
+        map.setOnInfoWindowClickListener(marker -> {
+
+            String lotId = (String) marker.getTag();
+
+            if (lotId == null) {
+                return;
+            }
+
+            Lot lot = lotsById.get(lotId);
+
+            if (lot != null) {
+
+                startActivity(
+                        SpotGridActivity.newIntent(this, lot)
+                );
+            }
+        });
+
         startListening();
     }
 
@@ -207,8 +237,10 @@ public class LotMapActivity extends BaseActivity implements OnMapReadyCallback {
         }
         SpotCounts counts = countsFor(lot);
         marker.setTitle(lot.getName());
-        marker.setSnippet(getString(R.string.lot_map_snippet, counts.free, counts.total));
-        marker.setIcon(BitmapDescriptorFactory.defaultMarker(counts.free > 0
+        marker.setSnippet(
+                counts.free + " of " + counts.total
+                        + " spots available • Tap to view"
+        );        marker.setIcon(BitmapDescriptorFactory.defaultMarker(counts.free > 0
                 ? BitmapDescriptorFactory.HUE_GREEN
                 : BitmapDescriptorFactory.HUE_RED));
         if (marker.isInfoWindowShown()) {
