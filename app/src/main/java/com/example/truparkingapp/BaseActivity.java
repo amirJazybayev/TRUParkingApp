@@ -74,20 +74,29 @@ public abstract class BaseActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Signs out of Firebase, clears the app's own timed session and returns to
+     * the login screen with the back stack cleared, so Back cannot reopen a
+     * signed-in screen.
+     */
     protected void logOut() {
-
-        com.google.firebase.auth.FirebaseUser user =
-                new UserRepository().getCurrentUser();
+        UserRepository users = new UserRepository();
+        com.google.firebase.auth.FirebaseUser user = users.getCurrentUser();
 
         if (user != null) {
-
             ParkingNotificationScheduler.cancelAllForUser(
                     getApplicationContext(),
                     user.getUid()
             );
         }
 
-        new UserRepository().signOut();
+        users.signOut();
+        session.end();
+
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
     @Override
     public void onUserInteraction() {

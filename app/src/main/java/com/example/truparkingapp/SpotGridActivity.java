@@ -235,8 +235,10 @@ public class SpotGridActivity extends BaseActivity {
             @Override
             public void onError(Exception error) {
                 reservationPending = false;
-                boolean rejected = error instanceof FirebaseFirestoreException
-                        &&((FirebaseFirestoreException)error).getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED;
+                boolean taken = error instanceof LotRepository.SpotUnavailableException
+                        || error.getCause() instanceof LotRepository.SpotUnavailableException;
+                boolean rejected = taken || (error instanceof FirebaseFirestoreException
+                        &&((FirebaseFirestoreException)error).getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED);
                 Toast.makeText(SpotGridActivity.this, rejected?"This spot is no longer available, or your reservation was not permitted":"Could not reserve this spot. Please check your connection and try again", Toast.LENGTH_SHORT).show();
             }
 

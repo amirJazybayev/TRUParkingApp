@@ -338,20 +338,44 @@ public class LotRepository {
 
     }
 
+    /** Thrown when the spot was free on screen but someone else got it first. */
+    public static class SpotUnavailableException extends RuntimeException {
+        public SpotUnavailableException() {
+            super("This spot is no longer available");
+        }
+    }
+
+    /**
+     * Places a 15 minute hold on a spot. The spot is read and written in one
+     * transaction, so if two people tap the same free spot at once only the
+     * first hold is saved; the second gets a SpotUnavailableException.
+     */
     public void reserveSpot(String lotId, String spotId, String userId, ReservationCallback callback){
-        Timestamp end = new Timestamp(new Date(System.currentTimeMillis()+15 * 60L * 1000L));
+        DocumentReference spotRef =
+                db.collection(LOTS).document(lotId).collection(SPOTS).document(spotId);
 
-        Map<String, Object> changes = new HashMap<>();
-        changes.put("status", Spot.STATUS_RESERVED);
-        changes.put("occupiedBy", userId);
-        changes.put("bookingId", null);
-        changes.put("sessionEndsAt", null);
-        changes.put("reservedUntil", end);
-        changes.put("updatedAt", FieldValue.serverTimestamp());
+        db.runTransaction(transaction -> {
+                    Spot current = transaction.get(spotRef).toObject(Spot.class);
+                    if (current == null || !current.isAvailable()) {
+                        throw new SpotUnavailableException();
+                    }
 
-        db.collection(LOTS).document(lotId).collection(SPOTS).document(spotId)
-                .update(changes)
-                .addOnSuccessListener(unused -> callback.onSuccess(end))
+                    // Worked out inside the transaction so a retry gets a fresh 15 minutes.
+                    Timestamp end = new Timestamp(
+                            new Date(System.currentTimeMillis() + 15 * 60L * 1000L));
+
+                    Map<String, Object> changes = new HashMap<>();
+                    changes.put("status", Spot.STATUS_RESERVED);
+                    changes.put("occupiedBy", userId);
+                    changes.put("bookingId", null);
+                    changes.put("sessionEndsAt", null);
+                    changes.put("reservedUntil", end);
+                    changes.put("updatedAt", FieldValue.serverTimestamp());
+
+                    transaction.update(spotRef, changes);
+                    return end;
+                })
+                .addOnSuccessListener(callback::onSuccess)
                 .addOnFailureListener(callback::onError);
     }
 
