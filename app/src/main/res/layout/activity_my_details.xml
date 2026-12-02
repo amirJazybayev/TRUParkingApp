@@ -151,6 +151,16 @@
                 android:textColor="@color/account_teal"
                 android:visibility="gone"
                 app:strokeColor="@color/account_teal" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/details_delete_account"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:backgroundTint="@color/pme_error"
+                android:textColor="@android:color/white"
+                android:text="@string/action_delete_account"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 

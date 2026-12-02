@@ -11,18 +11,16 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Transaction;
+import com.google.firebase.auth.EmailAuthProvider;
+import com.google.firebase.Timestamp;
+import com.google.firebase.firestore.Source;
+import com.google.firebase.firestore.QuerySnapshot;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Every Firebase call for accounts goes through here, so activities never talk
- * to Firebase directly.
- *
- * Firestore layout:
- *   users/{uid}            -> User (username, email, userType, createdAt)
- *   usernames/{lowercase}  -> { uid }   one document per taken username
- */
 public class UserRepository {
 
     public interface Callback<T> {
@@ -173,4 +171,307 @@ public class UserRepository {
     public void signOut() {
         auth.signOut();
     }
+
+
+    public static class ActiveParkingException extends Exception {
+
+        public ActiveParkingException() {
+            super("Please end your active parking sessions before deleting your account.");
+        }
+    }
+
+    public Task<Void> deleteAccount(String password) {
+
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user == null
+                || user.isAnonymous()
+                || user.getEmail() == null) {
+
+            return Tasks.forException(
+                    new IllegalStateException("No registered account found")
+            );
+        }
+
+        String uid = user.getUid();
+
+        // Verify the user's identity before deleting anything.
+        return user.reauthenticate(
+                EmailAuthProvider.getCredential(
+                        user.getEmail(),
+                        password
+                )
+
+        ).onSuccessTask(unused -> {
+
+            // Obtain current booking records from the server.
+            return db.collection("bookings")
+                    .whereEqualTo("userId", uid)
+                    .get(Source.SERVER);
+
+        }).onSuccessTask(bookings -> {
+
+            List<DocumentReference> bookingRefs = new ArrayList<>();
+
+            Timestamp now = Timestamp.now();
+
+            for (DocumentSnapshot booking : bookings.getDocuments()) {
+
+                Timestamp endsAt = booking.getTimestamp("endsAt");
+
+                boolean active =
+                        booking.getTimestamp("endedAt") == null
+                                && endsAt != null
+                                && endsAt.compareTo(now) > 0;
+
+                if (active) {
+                    return Tasks.<Void>forException(
+                            new ActiveParkingException()
+                    );
+                }
+
+                bookingRefs.add(booking.getReference());
+            }
+
+            // Find temporary reservations and expired occupied spots.
+            return findOwnedParkingSpots(uid)
+                    .onSuccessTask(spotRefs ->
+
+                            db.collection(USERNAMES)
+                                    .whereEqualTo("uid", uid)
+                                    .get(Source.SERVER)
+
+                                    .onSuccessTask(usernames -> {
+
+                                        List<DocumentReference> usernameRefs =
+                                                new ArrayList<>();
+
+                                        for (DocumentSnapshot username :
+                                                usernames.getDocuments()) {
+
+                                            usernameRefs.add(
+                                                    username.getReference()
+                                            );
+                                        }
+
+                                        return deleteAccountData(
+                                                uid,
+                                                bookingRefs,
+                                                spotRefs,
+                                                usernameRefs
+                                        );
+                                    })
+                    );
+
+        }).onSuccessTask(unused -> {
+
+            // Delete Firebase Authentication account only
+            // after Firestore cleanup succeeds.
+            return user.delete();
+
+        });
+    }
+
+
+    private Task<List<DocumentReference>> findOwnedParkingSpots(
+            String uid) {
+
+        return db.collection("lots")
+                .get(Source.SERVER)
+                .onSuccessTask(lots -> {
+
+                    List<Task<QuerySnapshot>> queries =
+                            new ArrayList<>();
+
+                    for (DocumentSnapshot lot : lots.getDocuments()) {
+
+                        queries.add(
+                                lot.getReference()
+                                        .collection("spots")
+                                        .whereEqualTo("occupiedBy", uid)
+                                        .get(Source.SERVER)
+                        );
+                    }
+
+                    if (queries.isEmpty()) {
+
+                        return Tasks.forResult(
+                                new ArrayList<DocumentReference>()
+                        );
+                    }
+
+                    return Tasks.<QuerySnapshot>whenAllSuccess(queries)
+                            .onSuccessTask(results -> {
+
+                                List<DocumentReference> spotRefs =
+                                        new ArrayList<>();
+
+                                for (QuerySnapshot result : results) {
+
+                                    for (DocumentSnapshot spot :
+                                            result.getDocuments()) {
+
+                                        spotRefs.add(
+                                                spot.getReference()
+                                        );
+                                    }
+                                }
+
+                                return Tasks.forResult(spotRefs);
+                            });
+                });
+    }
+
+
+    private Task<Void> deleteAccountData(
+            String uid,
+            List<DocumentReference> bookingRefs,
+            List<DocumentReference> spotRefs,
+            List<DocumentReference> usernameRefs) {
+
+        DocumentReference profileRef =
+                db.collection(USERS).document(uid);
+
+        return db.<Void>runTransaction(transaction -> {
+
+            Timestamp now = Timestamp.now();
+
+            List<DocumentReference> bookingsToDelete =
+                    new ArrayList<>();
+
+            List<DocumentReference> spotsToRelease =
+                    new ArrayList<>();
+
+            List<DocumentReference> usernamesToDelete =
+                    new ArrayList<>();
+
+            // READ PHASE:
+            // All Firestore reads must happen before writes.
+
+            DocumentSnapshot profile =
+                    transaction.get(profileRef);
+
+            for (DocumentReference ref : bookingRefs) {
+
+                DocumentSnapshot booking =
+                        transaction.get(ref);
+
+                if (!booking.exists()) {
+                    continue;
+                }
+
+                if (!uid.equals(booking.getString("userId"))) {
+
+                    throw new IllegalStateException(
+                            "Invalid booking ownership"
+                    );
+                }
+
+                Timestamp endsAt =
+                        booking.getTimestamp("endsAt");
+
+                if (booking.getTimestamp("endedAt") == null
+                        && (endsAt == null
+                        || endsAt.compareTo(now) > 0)) {
+
+                    try {
+                        throw new ActiveParkingException();
+                    } catch (ActiveParkingException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+
+                bookingsToDelete.add(ref);
+            }
+
+            for (DocumentReference ref : spotRefs) {
+
+                DocumentSnapshot spot =
+                        transaction.get(ref);
+
+                if (!spot.exists()
+                        || !uid.equals(
+                        spot.getString("occupiedBy"))) {
+
+                    continue;
+                }
+
+                String status =
+                        spot.getString("status");
+
+                if (Spot.STATUS_TAKEN.equals(status)) {
+
+                    Timestamp endsAt =
+                            spot.getTimestamp("sessionEndsAt");
+
+                    if (endsAt == null
+                            || endsAt.compareTo(now) > 0) {
+
+                        try {
+                            throw new ActiveParkingException();
+                        } catch (ActiveParkingException e) {
+                            throw new RuntimeException(e);
+                        }
+                    }
+
+                    spotsToRelease.add(ref);
+
+                } else if (Spot.STATUS_RESERVED.equals(status)) {
+
+                    spotsToRelease.add(ref);
+                }
+            }
+
+            for (DocumentReference ref : usernameRefs) {
+
+                DocumentSnapshot username =
+                        transaction.get(ref);
+
+                if (username.exists()
+                        && uid.equals(username.getString("uid"))) {
+
+                    usernamesToDelete.add(ref);
+                }
+            }
+
+            // WRITE PHASE
+
+            // Release temporary reservations and expired spots.
+            for (DocumentReference ref : spotsToRelease) {
+
+                Map<String, Object> changes =
+                        new HashMap<>();
+
+                changes.put("status", Spot.STATUS_FREE);
+                changes.put("occupiedBy", null);
+                changes.put("reservedUntil", null);
+                changes.put("bookingId", null);
+                changes.put("sessionEndsAt", null);
+                changes.put("updatedAt", FieldValue.serverTimestamp());
+
+                transaction.update(ref, changes);
+            }
+
+            // Remove previous simulated parking payments.
+            for (DocumentReference ref : bookingsToDelete) {
+
+                transaction.delete(ref);
+            }
+
+            // Release username registrations.
+            for (DocumentReference ref : usernamesToDelete) {
+
+                transaction.delete(ref);
+            }
+
+            // Delete profile, vehicle information and profile photo.
+            if (profile.exists()) {
+
+                transaction.delete(profileRef);
+            }
+
+            return null;
+        });
+    }
+
 }

@@ -10,7 +10,16 @@ import androidx.activity.EdgeToEdge;
 
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.Blob;
+import android.text.InputType;
+import android.widget.Toast;
+import android.widget.LinearLayout;
 
+import androidx.appcompat.app.AlertDialog;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -20,6 +29,9 @@ public class MyDetailsActivity extends BaseActivity {
 
     private UserRepository users;
 
+    private boolean deletionPending = false;
+
+    private View deleteAccountButton;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -32,6 +44,12 @@ public class MyDetailsActivity extends BaseActivity {
         findViewById(R.id.details_edit_account).setOnClickListener(view ->
                 startActivity(new Intent(this, EditAccountActivity.class)));
         findViewById(R.id.details_log_out).setOnClickListener(view -> logOut());
+        deleteAccountButton =
+                findViewById(R.id.details_delete_account);
+
+        deleteAccountButton.setOnClickListener(
+                view -> confirmDeleteAccount()
+        );
     }
 
     @Override
@@ -48,6 +66,18 @@ public class MyDetailsActivity extends BaseActivity {
         sections.setVisibility(View.GONE);
 
         FirebaseUser account = users.getCurrentUser();
+        boolean registeredAccount =
+                account != null
+                        && !account.isAnonymous()
+                        && !session.isGuest();
+
+        deleteAccountButton.setVisibility(
+                registeredAccount
+                        ? View.VISIBLE
+                        : View.GONE
+        );
+
+        deleteAccountButton.setEnabled(!deletionPending);
         logOutButton.setVisibility(account == null ? View.GONE : View.VISIBLE);
         if (account == null || account.isAnonymous() || session.isGuest()) {
             editButton.setVisibility(View.GONE);
@@ -125,4 +155,227 @@ public class MyDetailsActivity extends BaseActivity {
     private static boolean hasText(String value) {
         return value != null && !value.trim().isEmpty();
     }
+
+    private void confirmDeleteAccount() {
+
+        if (deletionPending) {
+            return;
+        }
+
+        FirebaseUser user = users.getCurrentUser();
+
+        if (user == null || user.isAnonymous()) {
+            return;
+        }
+
+        new MaterialAlertDialogBuilder(this)
+
+                .setTitle(R.string.delete_account_title)
+
+                .setMessage(R.string.delete_account_message)
+
+                .setNegativeButton("Cancel", null)
+
+                .setPositiveButton(
+                        R.string.action_delete_account,
+                        (dialog, which) -> showDeletePasswordDialog()
+                )
+
+                .show();
+    }
+
+
+    private void showDeletePasswordDialog() {
+
+        LinearLayout container = new LinearLayout(this);
+
+        container.setOrientation(LinearLayout.VERTICAL);
+
+        int padding = (int) (
+                24 * getResources().getDisplayMetrics().density
+        );
+
+        container.setPadding(
+                padding,
+                padding,
+                padding,
+                0
+        );
+
+        TextInputLayout passwordLayout =
+                new TextInputLayout(this);
+
+        passwordLayout.setHint(
+                getString(R.string.delete_account_password_hint)
+        );
+
+        passwordLayout.setEndIconMode(
+                TextInputLayout.END_ICON_PASSWORD_TOGGLE
+        );
+
+        TextInputEditText passwordInput =
+                new TextInputEditText(passwordLayout.getContext());
+
+        passwordInput.setInputType(
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_VARIATION_PASSWORD
+        );
+
+        passwordInput.setSingleLine(true);
+
+        passwordLayout.addView(passwordInput);
+
+        container.addView(passwordLayout);
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+
+                .setTitle(R.string.delete_account_password_title)
+
+                .setView(container)
+
+                .setNegativeButton("Cancel", null)
+
+                .setPositiveButton(
+                        R.string.action_delete_account,
+                        null
+                )
+
+                .create();
+
+        dialog.show();
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(view -> {
+
+                    String password =
+                            passwordInput.getText() == null
+                                    ? ""
+                                    : passwordInput.getText().toString();
+
+                    if (password.isEmpty()) {
+
+                        passwordLayout.setError(
+                                getString(
+                                        R.string.delete_account_password_required
+                                )
+                        );
+
+                        return;
+                    }
+
+                    dialog.dismiss();
+
+                    performAccountDeletion(password);
+                });
+    }
+
+
+    private void performAccountDeletion(String password) {
+
+        if (deletionPending) {
+            return;
+        }
+
+        deletionPending = true;
+
+        deleteAccountButton.setEnabled(false);
+
+        AlertDialog loadingDialog =
+                new MaterialAlertDialogBuilder(this)
+
+                        .setTitle(R.string.delete_account_loading)
+
+                        .setMessage("Please do not close the application.")
+
+                        .setCancelable(false)
+
+                        .create();
+
+        loadingDialog.show();
+
+        users.deleteAccount(password)
+
+                .addOnSuccessListener(unused -> {
+
+                    deletionPending = false;
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    loadingDialog.dismiss();
+
+                    session.end();
+
+                    users.signOut();
+
+                    Toast.makeText(
+                            this,
+                            R.string.delete_account_success,
+                            Toast.LENGTH_LONG
+                    ).show();
+
+                    Intent intent = new Intent(
+                            MyDetailsActivity.this,
+                            LoginActivity.class
+                    );
+
+                    intent.addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    );
+
+                    startActivity(intent);
+
+                    finish();
+                })
+
+                .addOnFailureListener(error -> {
+
+                    deletionPending = false;
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    loadingDialog.dismiss();
+
+                    deleteAccountButton.setEnabled(true);
+
+                    String message;
+
+                    if (error instanceof FirebaseAuthInvalidCredentialsException) {
+
+                        message = getString(
+                                R.string.delete_account_password_error
+                        );
+
+                    } else if (error instanceof
+                            UserRepository.ActiveParkingException
+                            || error.getCause() instanceof
+                            UserRepository.ActiveParkingException) {
+
+                        message = getString(
+                                R.string.delete_account_active_parking
+                        );
+
+                    } else {
+
+                        message = getString(
+                                R.string.delete_account_failed
+                        );
+                    }
+
+                    new MaterialAlertDialogBuilder(this)
+
+                            .setTitle("Account deletion failed")
+
+                            .setMessage(message)
+
+                            .setPositiveButton("OK", null)
+
+                            .show();
+                });
+    }
+
 }

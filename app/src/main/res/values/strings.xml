@@ -164,4 +164,26 @@
         <item quantity="one">%d active booking</item>
         <item quantity="other">%d active bookings</item>
     </plurals>
+
+    <string name="action_delete_account">Delete Account</string>
+
+    <string name="delete_account_title">Delete your account?</string>
+
+    <string name="delete_account_message">This will permanently delete your account, personal information, vehicle details and parking history. This action cannot be undone.</string>
+
+    <string name="delete_account_password_title">Confirm your password</string>
+
+    <string name="delete_account_password_hint">Enter your current password</string>
+
+    <string name="delete_account_password_required">Please enter your password.</string>
+
+    <string name="delete_account_password_error">Incorrect password. Please try again.</string>
+
+    <string name="delete_account_success">Your account has been deleted successfully.</string>
+
+    <string name="delete_account_loading">Deleting your account…</string>
+
+    <string name="delete_account_failed">Unable to delete your account. Please try again.</string>
+
+    <string name="delete_account_active_parking">Please end your active parking sessions before deleting your account.</string>
 </resources>
