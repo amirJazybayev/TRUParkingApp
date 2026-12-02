@@ -80,6 +80,8 @@
     <string name="lot_free_description">%1$d of %2$d spots free</string>
     <string name="action_show_on_map">Show on map</string>
     <string name="show_on_map_coming_soon">Map view for %1$s is coming soon</string>
+    <string name="lot_map_title">Lot map</string>
+    <string name="lot_map_snippet">%1$d of %2$d spots free</string>
     <string name="action_log_out">Log out</string>
     <string name="logged_out">You\'ve been logged out</string>
 
